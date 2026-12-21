@@ -2691,4 +2691,93 @@ async function sendWebPushToUser(targetUserId, title, messageText) {
     });
   } catch (e) {}
 }
+// === УВЕДОМЛЕНИЯ ПОКУПАТЕЛЯМ В TELEGRAM (ВТОРОЙ БОТ) ===
+async function checkBuyerTgStatus() {
+  const btn = document.getElementById("btn-connect-tg-notify");
+  if (!btn || !currentUser) return;
+  const client = getSupabase();
+  if (!client) return;
 
+  const res = await client
+    .from("user_tg_links")
+    .select("tg_chat_id")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (res.data && res.data.tg_chat_id) {
+    btn.textContent = "✅ Уведомления в Telegram подключены";
+    btn.style.borderColor = "#1f5133";
+    btn.style.color = "#9ca3af";
+  } else {
+    btn.textContent = "🔔 Подключить уведомления в Telegram";
+    btn.style.borderColor = "#22c55e";
+    btn.style.color = "#4ade80";
+  }
+}
+
+async function connectBuyerTelegram() {
+  if (!currentUser) return;
+  const startCode = "link_" + currentUser.id.replace(/-/g, "").slice(0, 12);
+  const botUrl = "https://t." + "me/" + BUYER_BOT_USERNAME + "?start=" + startCode;
+
+  window.open(botUrl, "_blank");
+  showToast("Нажмите «Запустить» (/start) в открывшемся боте Telegram... ⏳");
+
+  const apiUrl = "https://api." + "telegram.org/bot" + BUYER_BOT_TOKEN + "/getUpdates";
+  let attempts = 0;
+
+  const pollTimer = setInterval(async function () {
+    attempts += 1;
+    if (attempts > 20) {
+      clearInterval(pollTimer);
+      return;
+    }
+
+    try {
+      const r = await fetch(apiUrl);
+      const data = await r.json();
+      if (data.ok && Array.isArray(data.result)) {
+        const match = data.result.reverse().find(function (upd) {
+          return upd.message && upd.message.text && upd.message.text.indexOf(startCode) !== -1;
+        });
+
+        if (match && match.message && match.message.chat) {
+          clearInterval(pollTimer);
+          const chatId = String(match.message.chat.id);
+          const client = getSupabase();
+          await client.from("user_tg_links").upsert({
+            user_id: currentUser.id,
+            tg_chat_id: chatId
+          });
+          showToast("Уведомления в Telegram успешно подключены! ✦");
+          checkBuyerTgStatus();
+        }
+      }
+    } catch (e) {}
+  }, 3000);
+}
+
+async function notifyBuyerInTelegram(targetUserId, text) {
+  if (!targetUserId) return;
+  const client = getSupabase();
+  if (!client) return;
+
+  const res = await client
+    .from("user_tg_links")
+    .select("tg_chat_id")
+    .eq("user_id", targetUserId)
+    .maybeSingle();
+
+  if (res.data && res.data.tg_chat_id) {
+    const apiUrl = "https://api." + "telegram.org/bot" + BUYER_BOT_TOKEN + "/sendMessage";
+    fetch(apiUrl, {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: res.data.tg_chat_id,
+        text: text
+      })
+    }).catch(function () {});
+  }
+}
