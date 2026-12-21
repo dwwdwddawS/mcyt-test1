@@ -2720,15 +2720,19 @@ async function connectBuyerTelegram() {
   const startCode = "link_" + currentUser.id.replace(/-/g, "").slice(0, 12);
   const botUrl = "https://t." + "me/" + BUYER_BOT_USERNAME + "?start=" + startCode;
 
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText("/start " + startCode).catch(function () {});
+  }
+
   window.open(botUrl, "_blank");
-  showToast("Нажмите «Запустить» (/start) в открывшемся боте Telegram... ⏳");
+  showToast("Нажмите «Запустить» в боте (или вставьте скопированный код: /start " + startCode + ") ⏳");
 
   const apiUrl = "https://api." + "telegram.org/bot" + BUYER_BOT_TOKEN + "/getUpdates";
   let attempts = 0;
 
   const pollTimer = setInterval(async function () {
     attempts += 1;
-    if (attempts > 20) {
+    if (attempts > 25) {
       clearInterval(pollTimer);
       return;
     }
@@ -2745,17 +2749,23 @@ async function connectBuyerTelegram() {
           clearInterval(pollTimer);
           const chatId = String(match.message.chat.id);
           const client = getSupabase();
-          await client.from("user_tg_links").upsert({
+          const upRes = await client.from("user_tg_links").upsert({
             user_id: currentUser.id,
             tg_chat_id: chatId
           });
-          showToast("Уведомления в Telegram успешно подключены! ✦");
-          checkBuyerTgStatus();
+
+          if (upRes.error) {
+            showToast("Ошибка сохранения привязки: " + upRes.error.message, true);
+          } else {
+            showToast("Уведомления в Telegram успешно подключены! ✦");
+            checkBuyerTgStatus();
+          }
         }
       }
     } catch (e) {}
   }, 3000);
 }
+
 
 async function notifyBuyerInTelegram(targetUserId, text) {
   if (!targetUserId) return;
