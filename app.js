@@ -2717,22 +2717,26 @@ async function checkBuyerTgStatus() {
 
 async function connectBuyerTelegram() {
   if (!currentUser) return;
-  const startCode = "link_" + currentUser.id.replace(/-/g, "").slice(0, 12);
-  const botUrl = "https://t." + "me/" + BUYER_BOT_USERNAME + "?start=" + startCode;
+  const startCode = "MCYT-" + currentUser.id.replace(/-/g, "").slice(0, 8).toUpperCase();
+  const botUrl = "https://t." + "me/" + BUYER_BOT_USERNAME;
 
   if (navigator.clipboard) {
-    navigator.clipboard.writeText("/start " + startCode).catch(function () {});
+    navigator.clipboard.writeText(startCode).catch(function () {});
   }
 
+  alert(
+    "Ваш код для привязки уведомлений: " + startCode + "\n\n" +
+    "Он уже скопирован! Сейчас откроется бот в Telegram — просто вставьте и отправьте ему этот код (или /start " + startCode + ")."
+  );
+
   window.open(botUrl, "_blank");
-  showToast("Нажмите «Запустить» в боте (или вставьте скопированный код: /start " + startCode + ") ⏳");
 
   const apiUrl = "https://api." + "telegram.org/bot" + BUYER_BOT_TOKEN + "/getUpdates";
   let attempts = 0;
 
   const pollTimer = setInterval(async function () {
     attempts += 1;
-    if (attempts > 25) {
+    if (attempts > 30) {
       clearInterval(pollTimer);
       return;
     }
@@ -2742,7 +2746,7 @@ async function connectBuyerTelegram() {
       const data = await r.json();
       if (data.ok && Array.isArray(data.result)) {
         const match = data.result.reverse().find(function (upd) {
-          return upd.message && upd.message.text && upd.message.text.indexOf(startCode) !== -1;
+          return upd.message && upd.message.text && upd.message.text.toUpperCase().indexOf(startCode) !== -1;
         });
 
         if (match && match.message && match.message.chat) {
@@ -2755,7 +2759,7 @@ async function connectBuyerTelegram() {
           });
 
           if (upRes.error) {
-            showToast("Ошибка сохранения привязки: " + upRes.error.message, true);
+            showToast("Ошибка сохранения: " + upRes.error.message, true);
           } else {
             showToast("Уведомления в Telegram успешно подключены! ✦");
             checkBuyerTgStatus();
