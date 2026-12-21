@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCYT.store — Магазин мерча</title>
+  <link rel="stylesheet" href="style.css?v=4">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+</head>
+<body>
+  <div class="app-container">
+    <!-- Шапка сайта -->
+    <header class="header">
+      <div class="header-top">
+        <div class="logo" onclick="switchTab('catalog')">
+          <span class="logo-icon"></span>
+          <span class="logo-text" id="store-name">MCYT.store</span>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="switchTab('favorites')" title="Избранное">
+            💚 <span class="badge" id="fav-badge">0</span>
+          </button>
+          <button class="icon-btn" onclick="switchTab('cart')" title="Корзина">
+            🛍️ <span class="badge" id="cart-badge">0</span>
+          </button>
+          <button class="icon-btn menu-btn" onclick="toggleMenu()" title="Меню">☰</button>
+        </div>
+      </div>
+
+         <div class="dropdown-menu hidden" id="dropdown-menu">
+     <a href="https://t.me/mcyt_merch" target="_blank" class="menu-item">📢 Telegram-канал магазина</a>
+     <a href="javascript:void(0)" onclick="goToFaq()" class="menu-item">📖 Полезная информация и FAQ</a>
+     <a href="https://t.me/mcytmerch_dm" target="_blank" class="menu-item">💬 Чат с поддержкой</a>
+     <button class="menu-item" onclick="switchTab('profile'); toggleMenu();">👤 Личный кабинет / Вход</button>
+   </div>
+
+    <!-- ВКЛАДКА 1: КАТАЛОГ -->
+    <main id="tab-catalog" class="tab-content active">
+      <section class="hero-banner">
+        <h1>MCYT.store </h1>
+        <p>Авторский мерч по любимым фандомам — брелоки, значки и маленькие радости.</p>
+        <a href="#catalog-section" class="btn btn-primary">Смотреть каталог</a>
+      </section>
+
+      <div class="categories-wrapper">
+        <button class="cat-scroll-btn" onclick="scrollCategories(-150)" title="Назад">‹</button>
+        <section class="quick-categories" id="quick-categories"></section>
+        <button class="cat-scroll-btn" onclick="scrollCategories(150)" title="Вперёд">›</button>
+      </div>
+
+
+      <div class="info-card">
+        <strong>Как работает предзаказ и доставка</strong>
+        <p>Войдите в профиль, добавьте товары в корзину и отправьте заявку. Отслеживать статус заказа можно прямо в личном кабинете.</p>
+      </div>
+
+      <section class="filters-box" id="catalog-section">
+        <div class="search-row">
+          <input type="text" id="search-input" placeholder="Название, автор или фандом...">
+          <button class="btn btn-primary" id="search-btn">Найти</button>
+        </div>
+
+        <div class="filters-grid">
+          <div class="filter-group">
+            <label>АВТОР</label>
+            <select id="filter-author">
+              <option value="all">Все авторы</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>ФАНДОМ</label>
+            <select id="filter-fandom">
+              <option value="all">Все фандомы</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>КАТЕГОРИЯ</label>
+            <select id="filter-category">
+              <option value="all">Все категории</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>МАТЕРИАЛ</label>
+            <select id="filter-material">
+              <option value="all">Все материалы</option>
+            </select>
+          </div>
+          <div class="filter-group full-width">
+            <label>СОРТИРОВКА ПО ЦЕНЕ</label>
+            <select id="sort-price">
+              <option value="default">По умолчанию</option>
+              <option value="asc">Сначала дешевле</option>
+              <option value="desc">Сначала дороже</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-reset" id="reset-filters">Сбросить фильтры</button>
+      </section>
+
+      <div class="section-header">
+        <h2>Каталог <span class="count-pill" id="products-count">0</span></h2>
+        <button class="link-btn" onclick="switchTab('authors')">Все авторы →</button>
+      </div>
+
+      <div class="products-grid" id="products-grid"></div>
+
+        <!-- Отзывы покупателей -->
+      <section class="reviews-section" id="reviews-section">
+        <div class="section-header" style="margin-top: 26px;">
+          <h2>Отзывы покупателей ⭐</h2>
+        </div>
+        <div class="reviews-list" id="global-reviews-list"></div>
+      </section>
+
+      <!-- Полезная информация (FAQ) -->
+      <section class="faq-section" id="faq-section">
+        <div class="section-header" style="margin-top: 26px;">
+          <h2>Полезная информация 📖</h2>
+        </div>
+        <div class="faq-list" id="faq-list"></div>
+      </section>
+    </main>
+
+    <!-- ВКЛАДКА 2: АВТОРЫ -->
+    <main id="tab-authors" class="tab-content">
+      <div class="section-header">
+        <h2>Наши авторы 🎨</h2>
+      </div>
+      <div class="authors-list" id="authors-list"></div>
+    </main>
+
+    <!-- ВКЛАДКА 3: ИЗБРАННОЕ -->
+    <main id="tab-favorites" class="tab-content">
+      <div class="section-header">
+        <h2>Избранное 💚</h2>
+      </div>
+      <div class="products-grid" id="favorites-grid"></div>
+    </main>
+
+    <!-- ВКЛАДКА 4: КОРЗИНА -->
+    <main id="tab-cart" class="tab-content">
+      <div class="section-header">
+        <h2>Корзина 🛍️</h2>
+      </div>
+
+      <div id="cart-items-container"></div>
+
+      <div class="checkout-box hidden" id="checkout-box">
+                <!-- Поле ввода промокода в корзине -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="promo-input">Промокод (если есть)</label>
+          <div class="admin-row">
+            <input type="text" id="promo-input" placeholder="Например: MCYT10" style="text-transform: uppercase;">
+            <button type="button" class="btn btn-outline" style="padding: 8px 14px; font-size: 13px;" onclick="applyPromoCode()">Применить</button>
+          </div>
+          <div id="promo-status-msg" style="font-size: 12px; color: #22c55e; margin-top: 4px;"></div>
+        </div>
+
+        <div class="total-row hidden" id="discount-row" style="font-size: 14px; color: #4ade80; margin-bottom: 6px;">
+          <span>Скидка по промокоду:</span>
+          <strong id="cart-discount">-0 ₽</strong>
+        </div>
+
+        <div class="total-row">
+          <span>Итого к оплате:</span>
+          <strong id="cart-total">0 ₽</strong>
+        </div>
+
+        <div id="auth-cart-hint" class="info-card" style="margin-bottom: 12px;">
+          <strong>Совет:</strong> Войдите в <a href="javascript:void(0)" onclick="switchTab('profile')" style="color: #22c55e;">Профиль</a>, чтобы отслеживать статус заказа и трек-номер в личном кабинете!
+        </div>
+
+        <div class="form-group">
+          <label for="tg-username">Ваш Telegram (@username) *</label>
+          <input type="text" id="tg-username" placeholder="@username" required>
+        </div>
+        <div class="form-group">
+          <label for="order-comment">Комментарий / Доставка (СДЭК, Ozon)</label>
+          <input type="text" id="order-comment" placeholder="Например: Ozon, город Москва">
+        </div>
+        <button class="btn btn-primary btn-full" id="submit-order-btn">Отправить заявку</button>
+      </div>
+    </main>
+
+        <!-- ВКЛАДКА 5: ПРОФИЛЬ / ВХОД / АДМИНКА -->
+    <main id="tab-profile" class="tab-content">
+      <div class="section-header">
+        <h2>Профиль 👤</h2>
+      </div>
+
+      <!-- Блок для неавторизованных (Вход / Регистрация) -->
+      <div id="auth-section" class="checkout-box" style="margin-top: 0;">
+        <div class="auth-tabs">
+          <button class="auth-tab-btn active" id="btn-mode-login" onclick="setAuthMode('login')">Вход</button>
+          <button class="auth-tab-btn" id="btn-mode-register" onclick="setAuthMode('register')">Регистрация</button>
+        </div>
+
+        <div class="form-group">
+          <label for="auth-email">Электронная почта (Email)</label>
+          <input type="email" id="auth-email" placeholder="example@mail.ru">
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Пароль (минимум 6 символов)</label>
+          <input type="password" id="auth-password" placeholder="••••••">
+        </div>
+        <div class="form-group hidden" id="auth-tg-group">
+          <label for="auth-tg">Ваш Telegram (@username)</label>
+          <input type="text" id="auth-tg" placeholder="@username">
+        </div>
+
+        <button class="btn btn-primary btn-full" id="auth-submit-btn" onclick="handleAuthSubmit()">Войти в аккаунт</button>
+      </div>
+
+      <!-- Блок для авторизованных (Шапка + Заказы) -->
+      <div id="user-dashboard" class="hidden">
+        <div class="profile-hero">
+          <div class="profile-banner" id="profile-banner"></div>
+          <div class="profile-hero-body">
+           <div class="profile-avatar-wrap">
+              <img id="profile-avatar-img" src="" alt="" class="hidden">
+               <div id="profile-avatar-placeholder" class="avatar-placeholder">👤</div>
+            </div>
+            <div class="profile-hero-actions">
+              <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;" onclick="openEditProfileModal()">✎ Редактировать</button>
+              <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px; border-color: #f43f5e; color: #f43f5e;" onclick="logoutUser()">Выйти</button>
+            </div>
+          </div>
+
+          <div class="profile-details">
+            <h3 class="profile-nickname" id="profile-nickname">Покупатель</h3>
+            <div class="profile-tg" id="profile-tg">@username</div>
+            <div class="profile-email-sub" id="profile-email">user@mail.ru</div>
+            <p class="profile-bio" id="profile-bio"></p>
+
+            <div class="profile-stats">
+            <div class="stat-box">
+              <b id="stat-orders-count">0</b>
+              <span>Заказов</span>
+            </div>
+            <div class="stat-box">
+              <b id="stat-favs-count">0</b>
+              <span>В избранном</span>
+            </div>
+          </div>
+
+          <button id="btn-connect-tg-notify" class="btn btn-outline btn-full" style="margin-top: 12px; border-color: #22c55e; color: #4ade80;" onclick="connectBuyerTelegram()">
+            🔔 Подключить уведомления в Telegram
+          </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-top: 20px;">
+          <h3 id="orders-section-title" style="font-size: 18px; color: #fff;">Мои заказы 📦</h3>
+          <button class="link-btn" onclick="loadOrders()">↻ Обновить</button>
+        </div>
+
+                <div id="orders-list-container"></div>
+
+        <!-- Блок управления категориями (только для админа) -->
+        <div id="admin-categories-section" class="hidden" style="margin-top: 26px;">
+          <div class="section-header">
+            <h3 style="font-size: 18px; color: #fff;">Категории (кнопки) 🏷️</h3>
+          </div>
+          <div class="admin-row" style="margin-bottom: 12px;">
+            <input type="text" id="new-cat-icon" placeholder="Эмодзи (🏷️)" style="max-width: 85px; text-align: center;">
+            <input type="text" id="new-cat-name" placeholder="Название (Стикерпак)">
+            <button class="btn btn-primary" style="padding: 8px 14px; font-size: 13px;" onclick="createCategoryAdmin()">+ Создать</button>
+          </div>
+          <div id="admin-categories-list" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+        </div>
+
+        <!-- Блок управления авторами (только для админа) -->
+        <div id="admin-authors-section" class="hidden" style="margin-top: 26px;">
+          <div class="section-header">
+            <h3 style="font-size: 18px; color: #fff;">Авторы (художники) 🎨</h3>
+            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="openAddAuthorModal()">+ Добавить автора</button>
+          </div>
+          <div id="admin-authors-list"></div>
+        </div>
+
+        <!-- Блок управления товарами (только для админа) -->
+        <div id="admin-products-section" class="hidden" style="margin-top: 26px;">
+          <!-- Блок управления промокодами (только для админа) -->
+        <div id="admin-promos-section" class="hidden" style="margin-top: 26px;">
+          <div class="section-header">
+            <h3 style="font-size: 18px; color: #fff;">Промокоды на скидку 🎟️</h3>
+          </div>
+          <div class="admin-row" style="margin-bottom: 12px;">
+            <input type="text" id="new-promo-code" placeholder="Код (MCYT10)" style="text-transform: uppercase;">
+            <select id="new-promo-type" style="max-width: 90px;">
+              <option value="percent">%</option>
+              <option value="fixed">₽</option>
+            </select>
+            <input type="number" id="new-promo-value" placeholder="10" style="max-width: 80px;">
+            <button class="btn btn-primary" style="padding: 8px 12px; font-size: 13px;" onclick="createPromoAdmin()">+</button>
+          </div>
+          <div id="admin-promos-list" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+        </div>
+          <div class="section-header">
+            <h3 style="font-size: 18px; color: #fff;">Товары магазина 🛍️</h3>
+            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="openAddProductModal()">+ Добавить товар</button>
+          </div>
+          <div id="admin-products-list"></div>
+        </div>
+        </div>
+      </div>
+    </main>
+
+
+    <!-- Нижняя панель навигации -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="catalog" onclick="switchTab('catalog')">
+        <span class="nav-icon">🗂️</span>
+        <span>Каталог</span>
+      </button>
+      <button class="nav-item" data-tab="authors" onclick="switchTab('authors')">
+        <span class="nav-icon">🎨</span>
+        <span>Авторы</span>
+      </button>
+      <button class="nav-item" data-tab="favorites" onclick="switchTab('favorites')">
+        <span class="nav-icon">💚</span>
+        <span>Избранное <b id="nav-fav-count"></b></span>
+      </button>
+      <button class="nav-item" data-tab="cart" onclick="switchTab('cart')">
+        <span class="nav-icon">🛍️</span>
+        <span>Корзина <b id="nav-cart-count"></b></span>
+      </button>
+      <button class="nav-item" data-tab="profile" onclick="switchTab('profile')">
+        <span class="nav-icon">👤</span>
+        <span id="nav-profile-label">Профиль</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Модальное окно товара -->
+  <div class="modal hidden" id="product-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('product-modal')">✕</button>
+      <div id="product-modal-body"></div>
+    </div>
+  </div>
+  <!-- Модальное окно редактирования профиля -->
+  <div class="modal hidden" id="edit-profile-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('edit-profile-modal')">✕</button>
+      <h3 style="margin-bottom: 14px; color: #fff;">Настройка профиля 🎨</h3>
+
+      <div class="form-group">
+        <label>Отображаемый никнейм</label>
+        <input type="text" id="edit-nickname" placeholder="Например: MCYT fan">
+      </div>
+      <div class="form-group">
+        <label>Telegram (@username)</label>
+        <input type="text" id="edit-tg" placeholder="@username">
+      </div>
+      <div class="form-group">
+        <label>Аватарка (выбрать из галереи)</label>
+        <input type="file" id="edit-avatar-file" accept="image/*" class="file-input">
+      </div>
+      <div class="form-group">
+        <label>Шапка профиля (выбрать из галереи)</label>
+        <input type="file" id="edit-banner-file" accept="image/*" class="file-input">
+      </div>
+      <div class="form-group">
+        <label>О себе / Статус</label>
+        <input type="text" id="edit-bio" placeholder="Собираю брелоки по DSMP...">
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="saveProfileChanges()">Сохранить профиль</button>
+    </div>
+  </div>
+  <!-- Модальное окно добавления товара (Админ) -->
+  <div class="modal hidden" id="add-product-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('add-product-modal')">✕</button>
+      <h3 style="margin-bottom: 14px; color: #fff;">Новый товар ✦</h3>
+
+      <div class="form-group">
+        <label>Название товара *</label>
+        <input type="text" id="new-prod-title" placeholder="Например: Брелок Дрим">
+      </div>
+      <div class="form-group">
+        <label>Автор *</label>
+        <select id="new-prod-author"></select>
+      </div>
+      <div class="form-group">
+        <label>Фандом *</label>
+        <input type="text" id="new-prod-fandom" placeholder="Например: DSMP / Майнкрафт">
+      </div>
+      <div class="form-group">
+        <label>Категория *</label>
+        <select id="new-prod-category"></select>
+      </div>
+      <div class="form-group">
+        <label>Материал *</label>
+        <input type="text" id="new-prod-material" placeholder="Акрил или Металл / Сахар">
+      </div>
+      <div class="form-group">
+        <label>Цена (₽) *</label>
+        <input type="number" id="new-prod-price" placeholder="500">
+      </div>
+      <div class="form-group">
+        <label>Статус</label>
+        <select id="new-prod-status">
+          <option value="В наличии">В наличии</option>
+          <option value="Предзаказ">Предзаказ</option>
+          <option value="Скоро">Скоро</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Фото товара (можно выбрать несколько) *</label>
+        <input type="file" id="new-prod-image" accept="image/*" multiple class="file-input">
+      </div>
+      <div class="form-group">
+        <label>Описание</label>
+        <input type="text" id="new-prod-desc" placeholder="Размер, особенности печати...">
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="createNewProduct()">Опубликовать товар</button>
+    </div>
+  </div>
+   <!-- Модальное окно добавления товара (Админ) -->
+  <div class="modal hidden" id="add-product-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('add-product-modal')">✕</button>
+      <h3 style="margin-bottom: 14px; color: #fff;">Новый товар ✦</h3>
+
+      <div class="form-group">
+        <label>Название товара *</label>
+        <input type="text" id="new-prod-title" placeholder="Например: Брелок Дрим">
+      </div>
+      <div class="form-group">
+        <label>Автор *</label>
+        <select id="new-prod-author"></select>
+      </div>
+      <div class="form-group">
+        <label>Фандом *</label>
+        <input type="text" id="new-prod-fandom" placeholder="Например: DSMP / Майнкрафт">
+      </div>
+      <div class="form-group">
+        <label>Категория (выберите или впишите новую) *</label>
+        <input type="text" id="new-prod-category" list="categories-datalist" placeholder="Например: Брелок, Значок, Стикерпак">
+        <datalist id="categories-datalist"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Материал *</label>
+        <input type="text" id="new-prod-material" placeholder="Акрил или Металл / Сахар">
+      </div>
+      <div class="form-group">
+        <label>Цена (₽) *</label>
+        <input type="number" id="new-prod-price" placeholder="500">
+      </div>
+      <div class="form-group">
+        <label>Статус</label>
+        <select id="new-prod-status">
+          <option value="В наличии">В наличии</option>
+          <option value="Предзаказ">Предзаказ</option>
+          <option value="Скоро">Скоро</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Фото товара (можно выбрать несколько) *</label>
+        <input type="file" id="new-prod-image" accept="image/*" multiple class="file-input">
+      </div>
+      <div class="form-group">
+        <label>Описание</label>
+        <input type="text" id="new-prod-desc" placeholder="Размер, особенности печати...">
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="createNewProduct()">Опубликовать товар</button>
+    </div>
+  </div>
+
+    <!-- Модальное окно добавления автора (Админ) -->
+  <div class="modal hidden" id="add-author-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal('add-author-modal')">✕</button>
+      <h3 style="margin-bottom: 14px; color: #fff;">Новый автор 🎨</h3>
+
+      <div class="form-group">
+        <label>Имя / Ник художника *</label>
+        <input type="text" id="new-author-name" placeholder="Например: Фризз">
+      </div>
+      <div class="form-group">
+        <label>Аватарка художника (из галереи) *</label>
+        <input type="file" id="new-author-avatar" accept="image/*" class="file-input">
+      </div>
+      <div class="form-group">
+        <label>Короткое описание</label>
+        <input type="text" id="new-author-bio" placeholder="Рисую брелоки и значки по DSMP...">
+      </div>
+      <div class="form-group">
+        <label>Ссылка на ТГК или соцсети</label>
+        <input type="text" id="new-author-tg" placeholder="https://t.me">
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="createAuthorAdmin()">Добавить автора</button>
+    </div>
+  </div>
+
+   <!-- Полноэкранный просмотр фото с зумом -->
+  <div class="lightbox hidden" id="image-lightbox" onclick="closeLightbox(event)">
+    <div class="lightbox-toolbar" onclick="event.stopPropagation()">
+      <button class="lightbox-btn" onclick="changeLightboxZoom(-0.4)" title="Отдалить">−</button>
+      <span id="lightbox-zoom-label" style="font-size: 12px; color: #fff; min-width: 42px; text-align: center;">100%</span>
+      <button class="lightbox-btn" onclick="changeLightboxZoom(0.4)" title="Приблизить">+</button>
+      <button class="lightbox-btn" style="border-color: #f43f5e; color: #f43f5e;" onclick="forceCloseLightbox()">✕</button>
+    </div>
+    <div class="lightbox-stage" id="lightbox-stage">
+      <img id="lightbox-img" src="" alt="Просмотр">
+    </div>
+  </div>
+
+    <!-- Модальное окно чата по заказу -->
+  <div class="modal hidden" id="order-chat-modal">
+    <div class="modal-content" style="display: flex; flex-direction: column; height: 78vh; max-height: 600px;">
+      <button class="modal-close" onclick="closeOrderChat()">✕</button>
+      <h3 id="order-chat-title" style="margin-bottom: 10px; color: #fff; font-size: 17px;">Чат по заказу</h3>
+
+      <div id="order-chat-messages" class="chat-messages-box"></div>
+
+      <div class="chat-input-area">
+        <label for="chat-image-input" class="chat-attach-btn" title="Прикрепить фото / чек">📎</label>
+        <input type="file" id="chat-image-input" accept="image/*" class="hidden" onchange="handleChatFileSelect()">
+        <input type="text" id="chat-text-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendOrderMessage()">
+        <button class="btn btn-primary" style="padding: 8px 14px;" onclick="sendOrderMessage()">➤</button>
+      </div>
+      <div id="chat-file-preview" style="font-size: 11px; color: #4ade80; margin-top: 4px;"></div>
+    </div>
+  </div>
+
+
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="data.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+</body>
+</html>
