@@ -2718,29 +2718,9 @@ async function checkBuyerTgStatus() {
 async function connectBuyerTelegram() {
   if (!currentUser) return;
   const startCode = "MCYT-" + currentUser.id.replace(/-/g, "").slice(0, 8).toUpperCase();
-  const botUrl = "https://t." + "me/" + BUYER_BOT_USERNAME;
-
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(startCode).catch(function () {});
-  }
-
-  alert(
-    "Ваш код для привязки уведомлений: " + startCode + "\n\n" +
-    "Он уже скопирован! Сейчас откроется бот в Telegram — просто вставьте и отправьте ему этот код (или /start " + startCode + ")."
-  );
-
-  window.open(botUrl, "_blank");
-
   const apiUrl = "https://api." + "telegram.org/bot" + BUYER_BOT_TOKEN + "/getUpdates";
-  let attempts = 0;
 
-  const pollTimer = setInterval(async function () {
-    attempts += 1;
-    if (attempts > 30) {
-      clearInterval(pollTimer);
-      return;
-    }
-
+  async function tryBindFromUpdates() {
     try {
       const r = await fetch(apiUrl);
       const data = await r.json();
@@ -2750,7 +2730,6 @@ async function connectBuyerTelegram() {
         });
 
         if (match && match.message && match.message.chat) {
-          clearInterval(pollTimer);
           const chatId = String(match.message.chat.id);
           const client = getSupabase();
           const upRes = await client.from("user_tg_links").upsert({
@@ -2758,16 +2737,32 @@ async function connectBuyerTelegram() {
             tg_chat_id: chatId
           });
 
-          if (upRes.error) {
-            showToast("Ошибка сохранения: " + upRes.error.message, true);
-          } else {
+          if (!upRes.error) {
             showToast("Уведомления в Telegram успешно подключены! ✦");
             checkBuyerTgStatus();
+            return true;
           }
         }
       }
     } catch (e) {}
-  }, 3000);
+    return false;
+  }
+
+  // 1. Сначала проверяем, вдруг код уже отправлен боту
+  const alreadySent = await tryBindFromUpdates();
+  if (alreadySent) return;
+
+  // 2. Если ещё не отправлен — копируем код и открываем бота
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(startCode).catch(function () {});
+  }
+
+  alert(
+    "1. Скопируйте/вставьте этот код боту в Telegram: " + startCode + "\n" +
+    "2. После отправки кода вернитесь на сайт и снова нажмите кнопку «Подключить уведомления в Telegram»."
+  );
+
+  window.open("https://t." + "me/" + BUYER_BOT_USERNAME, "_blank");
 }
 
 
